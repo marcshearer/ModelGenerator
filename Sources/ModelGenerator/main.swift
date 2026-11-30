@@ -79,6 +79,10 @@ if rawArgs.first == "--manifest" {
         let listEntries = entityNames
             .map { "        \(uncapitaliseFirst($0))Entity" }
             .joined(separator: ",\n")
+        
+        let masterDataEntries = entityNames
+            .map { "    var \(uncapitaliseFirst($0))s: [\($0)] = []" }
+            .joined(separator: "\n")
 
         let manifestCode = """
         // AUTO-GENERATED MANIFEST - DO NOT EDIT
@@ -90,6 +94,12 @@ if rawArgs.first == "--manifest" {
         \(listEntries)
             ]
         }
+        
+        @Observable class MasterData {
+            static let shared = MasterData()
+        \(masterDataEntries)
+        }
+        
         """
 
         try manifestCode.write(
@@ -448,7 +458,9 @@ do {
                     default:
                         if columnName.prefix(9) == "enumvalue" && columnName.count > 9 {
                             if let occurrence = Int(columnName.suffix(columnName.count - 9)) {
-                                attribute.enumValues[occurrence] = value
+                                if value != "" {
+                                    attribute.enumValues[occurrence] = value
+                                }
                             }
                         }
                     }
@@ -573,8 +585,35 @@ do {
     }
     outputLines.append("            default: fatalError(\"Unknown property '\\(key)'\")")
     outputLines.append("        }")
+    outputLines.append("    print(\"Updating \(config.name)\(config.moSuffix) - \\(key) - \\(value == nil)\")")
     outputLines.append("    }")
     outputLines.append("")
+    
+    // MARK: - Descriptions
+    
+    outputLines.append("// MARK: - Record descriptions")
+    outputLines.append("")
+    
+    outputLines.append("    override \(memberAccess) var description: String {")
+    var description = ""
+    for attribute in attributes {
+        if description != "" {
+            description += " "
+        }
+        description += "\(capitaliseFirst(attribute.name)): <\\("
+        if attribute.optional {
+            description += "\(attribute.name) == nil ? \"\" : "
+        }
+        description += "\(attribute.type.valueString(attribute.name + (attribute.optional ? "!" : ""))))>"
+    }
+    outputLines.append("        \"\(description)\"")
+    outputLines.append("    }")
+    outputLines.append("")
+    
+    outputLines.append("    override public var debugDescription: String { self.description }")
+    outputLines.append("")
+    
+    // MARK: - Closing
     
     outputLines.append("}")
     outputLines.append("")
@@ -595,8 +634,8 @@ do {
     outputLines.append("")
     
     // MARK: - Other properties
-    
-    outputLines.append("    \(memberAccess) static var masterData: [\(config.name)\(config.vmSuffix)] = []")
+
+    outputLines.append("    \(memberAccess) static var masterData: [\(config.name)\(config.vmSuffix)] { get { MasterData.shared.\(uncapitalisedName)s } set { } }")
     outputLines.append("    \(memberAccess) let itemProvider = NSItemProvider(contentsOf: URL(string: \"com.sheareronline.\(config.appName.lowercased()).\(config.name.lowercased())\")!)!")
     outputLines.append("")
     
@@ -662,7 +701,7 @@ do {
     for attribute in attributes {
         switch attribute.beforeInsert {
         case .unique:
-            let exists = "\(config.name)\(config.vmSuffix).masterData.contains(where: {$0.\(attribute.name) == \(attribute.name) && $0 != self})"
+            let exists = "MasterData.shared.\(uncapitalisedName)\(config.vmSuffix)s.contains(where: {$0.\(attribute.name) == \(attribute.name) && $0 != self})"
             outputLines.append("        assert(!\(exists), \"\(attribute.desc) must be unique\")")
         case .nonBlank:
             if attribute.type == .viewModel {
@@ -690,7 +729,7 @@ do {
             outputLines.append("        case \(blank): \"\(attribute.desc) must be non-blank\"")
         }
         if attribute.beforeInsert == .unique {
-            let exists = "\(config.name)\(config.vmSuffix).masterData.contains(where: {$0.\(attribute.name) == \(attribute.name) && $0 != self})"
+            let exists = "MasterData.shared.\(uncapitalisedName)\(config.vmSuffix)s.contains(where: {$0.\(attribute.name) == \(attribute.name) && $0 != self})"
             outputLines.append("        case \(exists): \"\(attribute.desc) must be unique\"")
         }
     }
@@ -700,7 +739,7 @@ do {
     outputLines.append("")
     
     outputLines.append(    "    \(memberAccess) override var exists: Bool {")
-    outputLines.append(    "        return \(config.name)\(config.vmSuffix).masterData.contains(where: {$0.id == id})")
+    outputLines.append(    "        return MasterData.shared.\(uncapitalisedName)\(config.vmSuffix)s.contains(where: {$0.id == id})")
     outputLines.append(    "    }")
     outputLines.append("")
     
@@ -713,7 +752,7 @@ do {
         if attribute.lookup {
             let parameter = (attribute.id ? "id" : attribute.name)
             outputLines.append(    "    \(memberAccess) static func \(uncapitalisedName)(\(parameter): \(attribute.type.moTypeString)?) -> \(config.name)\(config.vmSuffix)? {")
-            outputLines.append(    "        return (\(parameter) == nil ? nil : \(config.name)\(config.vmSuffix).masterData.first(where: {$0.\(attribute.name) == \(parameter)}))")
+            outputLines.append(    "        return (\(parameter) == nil ? nil : MasterData.shared.\(uncapitalisedName)\(config.vmSuffix)s.first(where: {$0.\(attribute.name) == \(parameter)}))")
             outputLines.append(    "    }")
             outputLines.append("")
         }
@@ -751,11 +790,11 @@ do {
     
     outputLines.append("    override class \(memberAccess) func loadData(createDefaultData: Bool) {")
     outputLines.append("        let \(uncapitalisedName)\(config.moSuffix)s = CoreData.fetch(from: \(uncapitalisedName)Entity.name) as! [\(config.name)\(config.moSuffix)]")
-    outputLines.append("        Self.masterData = []")
+    outputLines.append("        MasterData.shared.\(uncapitalisedName)s = []")
     outputLines.append("        for \(uncapitalisedName)\(config.moSuffix) in \(uncapitalisedName)\(config.moSuffix)s {")
-    outputLines.append("            Self.masterData.append(\(config.name)\(config.vmSuffix)(\(uncapitalisedName)\(config.moSuffix): \(uncapitalisedName)\(config.moSuffix)))")
+    outputLines.append("            MasterData.shared.\(uncapitalisedName)s.append(\(config.name)\(config.vmSuffix)(\(uncapitalisedName)\(config.moSuffix): \(uncapitalisedName)\(config.moSuffix)))")
     outputLines.append("        }")
-    outputLines.append("        if Self.masterData.isEmpty && createDefaultData {")
+    outputLines.append("        if MasterData.shared.\(uncapitalisedName)s.isEmpty && createDefaultData {")
     outputLines.append("            Self.createDefaultData()")
     outputLines.append("        }")
     outputLines.append("    }")
@@ -770,13 +809,13 @@ do {
         for attribute in attributes {
             if attribute.resequence {
                 outputLines.append("    public static func move\(capitaliseFirst(attribute.name))(\(uncapitalisedName)s indexSet: IndexSet, to index: Int) {")
-                outputLines.append("        \(config.name)\(config.vmSuffix).masterData.move(fromOffsets: indexSet, toOffset: index)")
+                outputLines.append("        MasterData.shared.\(uncapitalisedName)\(config.vmSuffix)s.move(fromOffsets: indexSet, toOffset: index)")
                 outputLines.append("        self.update\(capitaliseFirst(attribute.name))Order()")
                 outputLines.append("    }")
                 outputLines.append("")
                 outputLines.append("    public static func update\(capitaliseFirst(attribute.name))Order() {")
                 outputLines.append("        var last = 0")
-                outputLines.append("        for \(uncapitalisedName) in \(config.name)\(config.vmSuffix).masterData {")
+                outputLines.append("        for \(uncapitalisedName) in MasterData.shared.\(uncapitalisedName)\(config.vmSuffix)s {")
                 outputLines.append("            if \(uncapitalisedName).sequence != last + 1 {")
                 outputLines.append("                \(uncapitalisedName).sequence = last + 1")
                 outputLines.append("                \(uncapitalisedName).save()")
@@ -796,7 +835,7 @@ do {
     outputLines.append("")
     
     outputLines.append("    override \(memberAccess) var description: String {")
-    var description = ""
+    description = ""
     for attribute in attributes {
         if description != "" {
             description += " "
@@ -814,25 +853,38 @@ do {
     outputLines.append("    override public var debugDescription: String { self.description }")
     outputLines.append("")
     
+    // MARK: - Data helper routines
+    
     outputLines.append("    // MARK: - Data helper routines")
     outputLines.append("")
     
     outputLines.append("    public func insert() {")
-    outputLines.append("        insert(viewModel: self)")
+    outputLines.append("        insert(viewModel: self, action: { viewModel in")
+    outputLines.append("             MasterData.shared.\(uncapitalisedName)s.append(viewModel as! \(config.name)\(config.vmSuffix))")
+    outputLines.append("        })")
     outputLines.append("    }")
     outputLines.append("")
     
     outputLines.append("    public func save() {")
     outputLines.append("        if self.isNew {")
-    outputLines.append("            insert(viewModel: self)")
+    outputLines.append("            insert(viewModel: self, action: { viewModel in")
+    outputLines.append("                MasterData.shared.\(uncapitalisedName)s.append(viewModel as! \(config.name)\(config.vmSuffix))")
+    outputLines.append("            })")
     outputLines.append("        } else {")
-    outputLines.append("           save(viewModel: self)")
+    outputLines.append("           save(viewModel: self, action: { viewModel in")
+    outputLines.append("                if let index = MasterData.shared.\(uncapitalisedName)s.firstIndex(where: {$0.id == viewModel.id}) {")
+    outputLines.append("                    MasterData.shared.\(uncapitalisedName)s[index] = (viewModel as! \(config.name)\(config.vmSuffix))")
+    outputLines.append("                }")
+    outputLines.append("            })")
     outputLines.append("        }")
     outputLines.append("    }")
     outputLines.append("")
-    
     outputLines.append("    public func remove() {")
-    outputLines.append("        remove(viewModel: self)")
+    outputLines.append("        remove(viewModel: self, action: { viewModel in")
+    outputLines.append("            if let index = MasterData.shared.\(uncapitalisedName)s.firstIndex(where: {$0.id == viewModel.id}) {")
+    outputLines.append("                MasterData.shared.\(uncapitalisedName)s.remove(at: index)")
+    outputLines.append("            }")
+    outputLines.append("        })")
     outputLines.append("    }")
     outputLines.append("")
     
@@ -845,12 +897,13 @@ do {
         
         outputLines.append("    // MARK: - Enumerations")
         outputLines.append("")
-        
         for attribute in attributes {
             if attribute.type == .int16Enum && !attribute.enumValues.isEmpty {
                 outputLines.append("@objc \(memberAccess) enum \(attribute.enumName ?? "Unspecified") : Int16, Int16Enum {")
                 for (value, name) in attribute.enumValues {
-                    outputLines.append("    case \(name) = \(value)")
+                    if !name.isEmpty {
+                        outputLines.append("    case \(name) = \(value)")
+                    }
                 }
                 outputLines.append("}")
             }
