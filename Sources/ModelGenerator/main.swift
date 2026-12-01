@@ -14,7 +14,7 @@
 // #@ moConformances:   ManagedObject
 // #@ vmSuffix:
 // #@ vmSuperclass:     ViewModel
-// #@ vmConformances:   ViewModelProtocol
+// #@ vmConformances:   DataStoreProtocol, Hashable
 //
 // Next include an Attribute header followed by values for each attribute in the form
 // AttributeName, Type,    ViewModel,    Optional,    Id,    InitialValue,    InInit,    Resequence,    BeforeInsert,    Lookup,    EnumName,    EnumValue1,   EnumValue2,   ...
@@ -142,6 +142,7 @@ struct GeneratorConfig {
 enum BeforeInsertEnum {
     case unique
     case nonBlank
+    case custom
     case any
 }
 
@@ -448,7 +449,7 @@ do {
                         attribute.id = (value.lowercased() == "true")
                     case "beforeinsert":
                         let lower = value.lowercased()
-                        attribute.beforeInsert = (lower == "unique" ? .unique : (lower == "nonblank" ? .nonBlank : .any))
+                        attribute.beforeInsert = (lower == "unique" ? .unique : (lower == "nonblank" ? .nonBlank : (lower == "custom" ? .custom : .any)))
                     case "lookup":
                         attribute.lookup = (value.lowercased() == "true")
                     case "viewmodelentity":
@@ -585,7 +586,6 @@ do {
     }
     outputLines.append("            default: fatalError(\"Unknown property '\\(key)'\")")
     outputLines.append("        }")
-    outputLines.append("    print(\"Updating \(config.name)\(config.moSuffix) - \\(key) - \\(value == nil)\")")
     outputLines.append("    }")
     outputLines.append("")
     
@@ -622,7 +622,7 @@ do {
     
     outputLines.append("// MARK: - \(config.description ?? config.name) View Model")
     outputLines.append("")
-    outputLines.append("@Observable \(memberAccess) class \(config.name)\(config.vmSuffix): \(config.vmSuperclass)\(config.vmConformances.isEmpty ? "" : ", " + config.vmConformances.joined(separator: ", ")), Equatable {")
+    outputLines.append("@Observable \(memberAccess) class \(config.name)\(config.vmSuffix): \(config.vmSuperclass)\(config.vmConformances.isEmpty ? "" : ", " + config.vmConformances.joined(separator: ", ")) {")
     
     for attribute in attributes {
         
@@ -694,6 +694,10 @@ do {
     outputLines.append("    }")
     outputLines.append("")
     
+    outputLines.append("    \(memberAccess) static func != (lhs: \(config.name)\(config.vmSuffix), rhs: \(config.name)\(config.vmSuffix)) -> Bool {")
+    outputLines.append("        return lhs.id != rhs.id")
+    outputLines.append("    }")
+    outputLines.append("")
     
     outputLines.append("// MARK: - record-checking variables / functions")
     outputLines.append("")
@@ -709,6 +713,8 @@ do {
             } else {
                 outputLines.append("        assert(\(attribute.optional ? "\(attribute.name) != nil && " : "")\(attribute.name)\(attribute.optional ? "!" : "") != \(attribute.type.initialValue), \"\(attribute.desc) must be non-blank\")")
             }
+        case .custom:
+            outputLines.append("        assert(saveMessage(name: \"\(attribute.name)\") == \"\")")
         case .any:
             break
         }
@@ -727,10 +733,15 @@ do {
                 blank = "\(attribute.optional ? "\(attribute.name) == nil && " : "")\(attribute.name) == \(attribute.type.initialValue)"
             }
             outputLines.append("        case \(blank): \"\(attribute.desc) must be non-blank\"")
-        }
-        if attribute.beforeInsert == .unique {
-            let exists = "MasterData.shared.\(uncapitalisedName)\(config.vmSuffix)s.contains(where: {$0.\(attribute.name) == \(attribute.name) && $0 != self})"
-            outputLines.append("        case \(exists): \"\(attribute.desc) must be unique\"")
+            if attribute.beforeInsert == .unique {
+                let exists = "MasterData.shared.\(uncapitalisedName)\(config.vmSuffix)s.contains(where: {$0.\(attribute.name) == \(attribute.name) && $0 != self})"
+                outputLines.append("        case \(exists): \"\(attribute.desc) must be unique\"")
+            }
+        } else {
+            if attribute.beforeInsert == .custom {
+                let message = "saveMessage(name: \"\(attribute.name)\")"
+                outputLines.append("        case \(message) != \"\": \(message)")
+            }
         }
     }
     outputLines.append("        default: \"\"")
