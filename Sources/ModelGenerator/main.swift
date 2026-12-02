@@ -728,7 +728,7 @@ do {
         if attribute.beforeInsert == .nonBlank || attribute.beforeInsert == .unique {
             var blank: String
             if attribute.type == .viewModel {
-                blank = "\(attribute.name) != nil"
+                blank = "\(attribute.name) == nil"
             } else {
                 blank = "\(attribute.optional ? "\(attribute.name) == nil && " : "")\(attribute.name) == \(attribute.type.initialValue)"
             }
