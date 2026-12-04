@@ -91,13 +91,13 @@ if rawArgs.first == "--manifest" {
         
         enum GeneratedModels {
             static let allEntities: [Entity] = [
-        \(listEntries)
+            \(listEntries)
             ]
         }
         
         @Observable class MasterData {
             static let shared = MasterData()
-        \(masterDataEntries)
+            \(masterDataEntries)
         }
         
         """
@@ -159,6 +159,7 @@ enum TypeEnum {
     case date
     case float
     case uuid
+    case data
     case viewModel
     case int16Enum
     case notSupported
@@ -177,6 +178,8 @@ enum TypeEnum {
                 .float
         case "uuid":
                 .uuid
+        case "data":
+                .data
         case "viewmodel":
                 .viewModel
         case "int16enum":
@@ -189,7 +192,7 @@ enum TypeEnum {
     var nsAttributeType: String {
         switch self {
         case .int:
-            ".integer16AttributeType"
+            ".integer32AttributeType"
         case .string:
             ".stringAttributeType"
         case .boolean:
@@ -200,6 +203,8 @@ enum TypeEnum {
             ".floatAttributeType"
         case .uuid:
             ".UUIDAttributeType"
+        case .data:
+            ".binaryDataAttributeType"
         case .viewModel:
             ".UUIDAttributeType"
         case .int16Enum:
@@ -211,7 +216,9 @@ enum TypeEnum {
     
     var suffix: String {
         switch self {
-        case .int, .int16Enum:
+        case .int:
+            "32"
+        case .int16Enum:
             "16"
         case .viewModel:
             "Id"
@@ -223,7 +230,7 @@ enum TypeEnum {
     var moTypeString: String {
         switch self {
         case .int:
-            "Int16"
+            "Int32"
         case .string:
             "String"
         case .boolean:
@@ -234,12 +241,14 @@ enum TypeEnum {
             "Float"
         case .uuid:
             "UUID"
+        case .data:
+            "Data"
         case .viewModel:
             "UUID"
         case .int16Enum:
             "Int16"
         default:
-            "Int16"
+            "Int32"
         }
     }
     
@@ -257,6 +266,8 @@ enum TypeEnum {
             "Float"
         case .uuid:
             "UUID"
+        case .data:
+            "Data"
         case .viewModel:
             ""
         case .int16Enum:
@@ -293,6 +304,8 @@ enum TypeEnum {
             "0.0"
         case .uuid:
             "UUID()"
+        case .data:
+            "Data()"
         case .viewModel:
             "nullUUID"
         case .int16Enum:
@@ -597,14 +610,16 @@ do {
     outputLines.append("    override \(memberAccess) var description: String {")
     var description = ""
     for attribute in attributes {
-        if description != "" {
-            description += " "
+        if attribute.type != .data {
+            if description != "" {
+                description += " "
+            }
+            description += "\(capitaliseFirst(attribute.name)): <\\("
+            if attribute.optional {
+                description += "\(attribute.name) == nil ? \"\" : "
+            }
+            description += "\(attribute.type.valueString(attribute.name + (attribute.optional ? "!" : ""))))>"
         }
-        description += "\(capitaliseFirst(attribute.name)): <\\("
-        if attribute.optional {
-            description += "\(attribute.name) == nil ? \"\" : "
-        }
-        description += "\(attribute.type.valueString(attribute.name + (attribute.optional ? "!" : ""))))>"
     }
     outputLines.append("        \"\(description)\"")
     outputLines.append("    }")
@@ -848,14 +863,16 @@ do {
     outputLines.append("    override \(memberAccess) var description: String {")
     description = ""
     for attribute in attributes {
-        if description != "" {
-            description += " "
+        if attribute.type != .data {
+            if description != "" {
+                description += " "
+            }
+            description += "\(capitaliseFirst(attribute.name)): <\\("
+            if attribute.optional {
+                description += "\(attribute.name) == nil ? \"\" : "
+            }
+            description += "\(attribute.type.valueString(attribute.name + (attribute.optional ? "!" : ""))))>"
         }
-        description += "\(capitaliseFirst(attribute.name)): <\\("
-        if attribute.optional {
-            description += "\(attribute.name) == nil ? \"\" : "
-        }
-        description += "\(attribute.type.valueString(attribute.name + (attribute.optional ? "!" : ""))))>"
     }
     outputLines.append("        \"\(description)\"")
     outputLines.append("    }")
