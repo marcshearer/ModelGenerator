@@ -91,13 +91,13 @@ if rawArgs.first == "--manifest" {
         
         enum GeneratedModels {
             static let allEntities: [Entity] = [
-            \(listEntries)
+        \(listEntries)
             ]
         }
         
         @Observable class MasterData {
             static let shared = MasterData()
-            \(masterDataEntries)
+        \(masterDataEntries)
         }
         
         """
