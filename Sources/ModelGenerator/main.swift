@@ -15,6 +15,8 @@
 // #@ vmSuffix:
 // #@ vmSuperclass:     ViewModel
 // #@ vmConformances:   DataStoreProtocol, Hashable
+// #@ sortKeys:         Key1, Key2
+// #@ sortDirs:         Dir1, Dir2
 //
 // Next include an Attribute header followed by values for each attribute in the form
 // AttributeName, Type,    ViewModel,    Optional,    Id,    InitialValue,    InInit,    Resequence,    BeforeInsert,    Lookup,    EnumName,    EnumValue1,   EnumValue2,   ...
@@ -137,6 +139,8 @@ struct GeneratorConfig {
     var vmSuffix: String = ""
     var vmSuperclass: String = "ViewModel"
     var vmConformances: [String] = ["DataStoreProtocol, HashableObject"]
+    var sortKey: [String] = []
+    var sortDir: [String] = []
 }
 
 enum BeforeInsertEnum {
@@ -402,6 +406,16 @@ do {
                 config.vmSuperclass = value
             case "vmconformances":
                 config.vmConformances = value
+                    .split(separator: ",")
+                    .map { $0.trimmingCharacters(in: .whitespaces) }
+                    .filter { !$0.isEmpty }
+            case "sortkey":
+                config.sortKey = value
+                    .split(separator: ",")
+                    .map { $0.trimmingCharacters(in: .whitespaces) }
+                    .filter { !$0.isEmpty }
+            case "sortdir":
+                config.sortDir = value
                     .split(separator: ",")
                     .map { $0.trimmingCharacters(in: .whitespaces) }
                     .filter { !$0.isEmpty }
@@ -704,13 +718,23 @@ do {
     outputLines.append("    \(memberAccess) override var newManagedObject: NSManagedObject { \(config.name)\(config.moSuffix)() }")
     outputLines.append("")
     
-    outputLines.append("    \(memberAccess) static func == (lhs: \(config.name)\(config.vmSuffix), rhs: \(config.name)\(config.vmSuffix)) -> Bool {")
-    outputLines.append("        return lhs.id == rhs.id")
+    outputLines.append("    \(memberAccess) override func isEqual(_ object: Any?) -> Bool {")
+    outputLines.append("        if let other = object as? \(config.name)\(config.vmSuffix) {")
+    for (index,attribute) in attributes.enumerated() {
+        outputLines.append("            \(index == attributes.indices.first ? "return " : "")self.\(attribute.name) == other.\(attribute.name) \(index == attributes.indices.last ? "" : "&&")")
+    }
+    outputLines.append("        } else {")
+    outputLines.append("            return false")
+    outputLines.append("        }")
     outputLines.append("    }")
     outputLines.append("")
-    
-    outputLines.append("    \(memberAccess) static func != (lhs: \(config.name)\(config.vmSuffix), rhs: \(config.name)\(config.vmSuffix)) -> Bool {")
-    outputLines.append("        return lhs.id != rhs.id")
+
+    outputLines.append("    \(memberAccess) override var hash: Int {")
+    outputLines.append("        var hasher = Hasher()")
+    for (attribute) in attributes {
+        outputLines.append("        hasher.combine(\(attribute.name))")
+    }
+    outputLines.append("        return hasher.finalize()")
     outputLines.append("    }")
     outputLines.append("")
     
@@ -720,7 +744,7 @@ do {
     for attribute in attributes {
         switch attribute.beforeInsert {
         case .unique:
-            let exists = "MasterData.shared.\(uncapitalisedName)\(config.vmSuffix)s.contains(where: {$0.\(attribute.name) == \(attribute.name) && $0 != self})"
+            let exists = "MasterData.shared.\(uncapitalisedName)\(config.vmSuffix)s.contains(where: {$0.\(attribute.name) == \(attribute.name) && $0.id != self.id})"
             outputLines.append("        assert(!\(exists), \"\(attribute.desc) must be unique\")")
         case .nonBlank:
             if attribute.type == .viewModel {
@@ -749,7 +773,7 @@ do {
             }
             outputLines.append("        case \(blank): \"\(attribute.desc) must be non-blank\"")
             if attribute.beforeInsert == .unique {
-                let exists = "MasterData.shared.\(uncapitalisedName)\(config.vmSuffix)s.contains(where: {$0.\(attribute.name) == \(attribute.name) && $0 != self})"
+                let exists = "MasterData.shared.\(uncapitalisedName)\(config.vmSuffix)s.contains(where: {$0.\(attribute.name) == \(attribute.name) && $0.id != self.id})"
                 outputLines.append("        case \(exists): \"\(attribute.desc) must be unique\"")
             }
         } else {
@@ -777,8 +801,16 @@ do {
     for attribute in attributes {
         if attribute.lookup {
             let parameter = (attribute.id ? "id" : attribute.name)
-            outputLines.append(    "    \(memberAccess) static func \(uncapitalisedName)(\(parameter): \(attribute.type.moTypeString)?) -> \(config.name)\(config.vmSuffix)? {")
-            outputLines.append(    "        return (\(parameter) == nil ? nil : MasterData.shared.\(uncapitalisedName)\(config.vmSuffix)s.first(where: {$0.\(attribute.name) == \(parameter)}))")
+            outputLines.append(    "    \(memberAccess) static func \(uncapitalisedName)(\(parameter): \(attribute.type.moTypeString)?, caseless: Bool = false) -> \(config.name)\(config.vmSuffix)? {")
+            if attribute.type == .string {
+                outputLines.append(    "        if caseless {")
+                outputLines.append(    "            return (\(parameter) == nil ? nil : MasterData.shared.\(uncapitalisedName)\(config.vmSuffix)s.first(where: {$0.\(attribute.name).uppercased() == \(parameter)!.uppercased()}))")
+                outputLines.append(    "        } else {")
+            }
+            outputLines.append(    "            return (\(parameter) == nil ? nil : MasterData.shared.\(uncapitalisedName)\(config.vmSuffix)s.first(where: {$0.\(attribute.name) == \(parameter)}))")
+            if attribute.type == .string {
+                outputLines.append(    "        }")
+            }
             outputLines.append(    "    }")
             outputLines.append("")
         }
@@ -800,6 +832,7 @@ do {
     outputLines.append("")
     
     outputLines.append("    override \(memberAccess) func setValue(_ value: Any?, forKey key: String) {")
+    outputLines.append("        let value = (value is NSNull) ? nil : value")
     outputLines.append("        switch key {")
     for attribute in attributes {
         outputLines.append("            case \"\(attribute.name)\": self.\(attribute.name) = value as\(attribute.optional ? "?" : "!") \(attribute.customType(vmSuffix: config.vmSuffix))")
@@ -815,7 +848,20 @@ do {
     outputLines.append("")
     
     outputLines.append("    override class \(memberAccess) func loadData(createDefaultData: Bool) {")
-    outputLines.append("        let \(uncapitalisedName)\(config.moSuffix)s = CoreData.fetch(from: \(uncapitalisedName)Entity.name) as! [\(config.name)\(config.moSuffix)]")
+    var sort: String = ""
+    if !config.sortKey.isEmpty {
+        sort = ", sort: ["
+        for (index,key) in config.sortKey.enumerated() {
+            let attribute = attributes.first(where: {$0.name.uppercased() == key.uppercased()})
+            if index != 0 {
+                sort += ", "
+            }
+            let sortAsc = (index >= config.sortDir.count || config.sortDir[index].prefix(1).uppercased() != "D")
+            sort += "(\"\(attribute?.name ?? key)\(attribute?.type.suffix ?? "")\", \(sortAsc ? ".ascending" : ".descending"))"
+        }
+        sort += "]"
+    }
+    outputLines.append("        let \(uncapitalisedName)\(config.moSuffix)s = CoreData.fetch(from: \(uncapitalisedName)Entity.name\(sort)) as! [\(config.name)\(config.moSuffix)]")
     outputLines.append("        MasterData.shared.\(uncapitalisedName)s = []")
     outputLines.append("        for \(uncapitalisedName)\(config.moSuffix) in \(uncapitalisedName)\(config.moSuffix)s {")
     outputLines.append("            MasterData.shared.\(uncapitalisedName)s.append(\(config.name)\(config.vmSuffix)(\(uncapitalisedName)\(config.moSuffix): \(uncapitalisedName)\(config.moSuffix)))")
@@ -834,14 +880,9 @@ do {
         
         for attribute in attributes {
             if attribute.resequence {
-                outputLines.append("    public static func move\(capitaliseFirst(attribute.name))(\(uncapitalisedName)s indexSet: IndexSet, to index: Int) {")
-                outputLines.append("        MasterData.shared.\(uncapitalisedName)\(config.vmSuffix)s.move(fromOffsets: indexSet, toOffset: index)")
-                outputLines.append("        self.update\(capitaliseFirst(attribute.name))Order()")
-                outputLines.append("    }")
-                outputLines.append("")
-                outputLines.append("    public static func update\(capitaliseFirst(attribute.name))Order() {")
+                outputLines.append("    public static func update\(capitaliseFirst(attribute.name))Order(\(uncapitalisedName)\(config.vmSuffix)s: [\(config.name)\(config.vmSuffix)]) {")
                 outputLines.append("        var last = 0")
-                outputLines.append("        for \(uncapitalisedName) in MasterData.shared.\(uncapitalisedName)\(config.vmSuffix)s {")
+                outputLines.append("        for \(uncapitalisedName) in \(uncapitalisedName)\(config.vmSuffix)s {")
                 outputLines.append("            if \(uncapitalisedName).sequence != last + 1 {")
                 outputLines.append("                \(uncapitalisedName).sequence = last + 1")
                 outputLines.append("                \(uncapitalisedName).save()")
