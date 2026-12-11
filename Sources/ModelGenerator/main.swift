@@ -557,6 +557,7 @@ do {
     outputLines.append("@objc \(config.accessLevel) class \(config.name)\(config.moSuffix): \(config.moSuperclass)\(config.moConformances.isEmpty ? "" : ", " + config.moConformances.joined(separator: ", ")) {")
     
     outputLines.append("    \(memberAccess) static let entity = \(uncapitalisedName)Entity")
+    outputLines.append("    \(memberAccess) let objectModelEntity = \(uncapitalisedName)Entity")
     
     for attribute in attributes {
         
