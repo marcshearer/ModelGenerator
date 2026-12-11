@@ -597,7 +597,7 @@ do {
     outputLines.append("// MARK: - Key-value helpers")
     outputLines.append("")
     
-    outputLines.append("    override \(memberAccess) func value(forKey key: String) -> Any? {")
+    outputLines.append("    override \(memberAccess) func moValue(forKey key: String) -> Any? {")
     outputLines.append("        switch key {")
     for attribute in attributes {
         outputLines.append("            case \"\(attribute.name)\": self.\(attribute.name) as Any")
@@ -607,7 +607,7 @@ do {
     outputLines.append("    }")
     outputLines.append("")
     
-    outputLines.append("    override \(memberAccess) func setValue(_ value: Any?, forKey key: String) {")
+    outputLines.append("    override \(memberAccess) func setMoValue(_ value: Any?, forKey key: String) {")
     outputLines.append("        switch key {")
     for attribute in attributes {
         outputLines.append("            case \"\(attribute.name)\": self.\(attribute.name) = value as\(attribute.optional ? "?" : "!") \(attribute.customType(vmSuffix: config.vmSuffix))")
