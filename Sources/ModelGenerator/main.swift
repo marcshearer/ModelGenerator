@@ -995,6 +995,7 @@ do {
     
     func sortKeys(mo: Bool) -> String {
         var sort = "["
+        var added = false
         for (index,key) in config.sortKey.enumerated() {
             var name = key
             if key.contains(".") {
@@ -1004,11 +1005,12 @@ do {
                 let attribute = attributes.first(where: {$0.name.uppercased() == key.uppercased()})
                 name = "\(attribute?.name ?? key)\(mo ? (attribute?.type.suffix ?? "") : "")"
             }
-            if index != 0 {
+            if added {
                 sort += ", "
             }
             let sortAsc = (index >= config.sortDir.count || config.sortDir[index].prefix(1).uppercased() != "D")
             sort += "(\"\(name)\", \(sortAsc ? ".ascending" : ".descending"))"
+            added = true
         }
         sort += "]"
         return sort
