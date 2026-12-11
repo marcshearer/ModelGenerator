@@ -996,12 +996,19 @@ do {
     func sortKeys(mo: Bool) -> String {
         var sort = "["
         for (index,key) in config.sortKey.enumerated() {
-            let attribute = attributes.first(where: {$0.name.uppercased() == key.uppercased()})
+            var name = key
+            if key.contains(".") {
+                // Can't use this when loading MO
+                if mo { continue }
+            } else {
+                let attribute = attributes.first(where: {$0.name.uppercased() == key.uppercased()})
+                name = "\(attribute?.name ?? key)\(mo ? (attribute?.type.suffix ?? "") : "")"
+            }
             if index != 0 {
                 sort += ", "
             }
             let sortAsc = (index >= config.sortDir.count || config.sortDir[index].prefix(1).uppercased() != "D")
-            sort += "(\"\(attribute?.name ?? key)\(mo ? (attribute?.type.suffix ?? "") : "")\", \(sortAsc ? ".ascending" : ".descending"))"
+            sort += "(\"\(name)\", \(sortAsc ? ".ascending" : ".descending"))"
         }
         sort += "]"
         return sort
