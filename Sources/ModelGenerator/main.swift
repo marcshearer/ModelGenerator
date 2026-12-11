@@ -78,6 +78,10 @@ if rawArgs.first == "--manifest" {
             try extractEntityName(from: URL(fileURLWithPath: path))
         }
 
+        let setMOEntries = entityNames
+            .map { "        \(uncapitaliseFirst($0))Entity.entity = \(uncapitaliseFirst($0))MO.entity" }
+            .joined(separator: ",\n")
+        
         let listEntries = entityNames
             .map { "        \(uncapitaliseFirst($0))Entity" }
             .joined(separator: ",\n")
@@ -93,6 +97,7 @@ if rawArgs.first == "--manifest" {
         
         enum GeneratedModels {
             static let allEntities: [Entity] = [
+        \(setMOEntries)
         \(listEntries)
             ]
         }
