@@ -851,7 +851,6 @@ do {
         outputLines.append("    static var sortKeys: [(String,SortDirection)] { \(sortKeys(mo: false)) }")
         outputLines.append("")
         
-        outputLines.append("")
         outputLines.append("    static func sortOrder(_ first: \(config.name)\(config.vmSuffix), _ second: \(config.name)\(config.vmSuffix)) -> Bool {")
         outputLines.append("        \(config.name)\(config.vmSuffix).sort(first, second, sortKeys: sortKeys)")
         outputLines.append("    }")
