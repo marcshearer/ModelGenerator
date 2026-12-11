@@ -842,15 +842,10 @@ do {
     outputLines.append("    }")
     outputLines.append("")
     
-    // MARK: - Data load
+    // MARK: - Sort helpers
     
-    outputLines.append("// MARK: - Data load function")
-    outputLines.append("")
-    
-    outputLines.append("    override class \(memberAccess) func loadData(createDefaultData: Bool) {")
-    var sort: String = ""
-    if !config.sortKey.isEmpty {
-        sort = ", sort: ["
+    var sortKeys: String {
+        var sort = "["
         for (index,key) in config.sortKey.enumerated() {
             let attribute = attributes.first(where: {$0.name.uppercased() == key.uppercased()})
             if index != 0 {
@@ -860,6 +855,32 @@ do {
             sort += "(\"\(attribute?.name ?? key)\(attribute?.type.suffix ?? "")\", \(sortAsc ? ".ascending" : ".descending"))"
         }
         sort += "]"
+        return sort
+    }
+    
+    if !config.sortKey.isEmpty {
+        outputLines.append("// MARK: - Sort helpers")
+        outputLines.append("")
+    
+        outputLines.append("    static var sortKeys: [(String,SortDirection)] { \(sortKeys) }")
+        outputLines.append("")
+        
+        outputLines.append("")
+        outputLines.append("    static func sortOrder(_ first: \(config.name)\(config.vmSuffix), _ second: \(config.name)\(config.vmSuffix)) -> Bool {")
+        outputLines.append("        \(config.name)\(config.vmSuffix).sort(first, second, sortKeys: sortkeys)")
+        outputLines.append("    }")
+        outputLines.append("")
+    }
+    
+    // MARK: - Data load
+    
+    outputLines.append("// MARK: - Data load function")
+    outputLines.append("")
+    
+    outputLines.append("    override class \(memberAccess) func loadData(createDefaultData: Bool) {")
+    var sort: String = ""
+    if !config.sortKey.isEmpty {
+        sort = ", sort: " + sortKeys
     }
     outputLines.append("        let \(uncapitalisedName)\(config.moSuffix)s = CoreData.fetch(from: \(uncapitalisedName)Entity.name\(sort)) as! [\(config.name)\(config.moSuffix)]")
     outputLines.append("        MasterData.shared.\(uncapitalisedName)s = []")
@@ -984,6 +1005,8 @@ do {
     
     let finalCode = outputLines.joined(separator: "\n")
     try finalCode.write(to: outputURL, atomically: true, encoding: .utf8)
+    
+    // MARK: - Helper routines
     
     func setInitialValue(attribute: AttributeDefinition) -> String {
         (attribute.initValue != "" ? " = \(attribute.initValue)" : (attribute.optional ? "? = nil" : (attribute.type == .int16Enum ? " = \(attribute.enumName ?? "Unspecified")(rawValue: 0)!" : " = \(attribute.type.initialValue)")))
