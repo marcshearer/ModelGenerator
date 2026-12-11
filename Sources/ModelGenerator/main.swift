@@ -826,7 +826,7 @@ do {
     for attribute in attributes {
         outputLines.append("            case \"\(attribute.name)\": self.\(attribute.name) as Any")
     }
-    outputLines.append("            default: fatalError(\"Unknown property '\\(key)'\")")
+    outputLines.append("            default: self.otherValue(forKey: key)")
     outputLines.append("        }")
     outputLines.append("    }")
     outputLines.append("")
