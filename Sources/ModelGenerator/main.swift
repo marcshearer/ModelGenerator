@@ -675,7 +675,6 @@ do {
     if config.vmSuperclass != "" {
         outputLines.append("        super.init()")
     }
-    outputLines.append("        \(uncapitalisedName)Entity.entity = \(config.name)\(config.moSuffix).entity")
     outputLines.append("        self.entity = \(uncapitalisedName)Entity")
     outputLines.append("    }")
     outputLines.append("")
