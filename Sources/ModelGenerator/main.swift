@@ -79,7 +79,7 @@ if rawArgs.first == "--manifest" {
         }
         
         let registerEntities = entityNames
-            .map { "        \(uncapitaliseFirst($0)).register()" }
+            .map { "        \($0).register()" }
             .joined(separator: ",\n")
         
         let listEntries = entityNames
@@ -986,19 +986,19 @@ do {
         outputLines.append("class \(config.name) {")
         outputLines.append("")
     }
-    outputLines.append("    \\ Patch in suffix")
-    outputLines.append("    \(memberAccess) func register()")
+    outputLines.append("    // Patch in suffix")
+    outputLines.append("    \(memberAccess) func register() {")
     outputLines.append("        \(config.name).entity.entity = \(config.name)\(config.moSuffix).entity")
     outputLines.append("    }")
     outputLines.append("")
     
     outputLines.append("}")
-    outputLines.append("")
     
     // MARK: - Enumerations
     
     if attributes.map({$0.enumValues.isEmpty}).contains(false) {
         
+        outputLines.append("")
         outputLines.append("    // MARK: - Enumerations")
         outputLines.append("")
         for attribute in attributes {
