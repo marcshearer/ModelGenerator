@@ -103,7 +103,7 @@ if rawArgs.first == "--manifest" {
         }
         
         enum GeneratedModels {
-                    static let allEntities: [Entity] = [
+            static let allEntities: [Entity] = [
         \(listEntries)
             ]
         }
