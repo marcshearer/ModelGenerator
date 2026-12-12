@@ -566,7 +566,6 @@ do {
     outputLines.append("// MARK: - \(config.description ?? config.name) Managed Object")
     outputLines.append("")
     outputLines.append("@objc \(config.accessLevel) class \(config.name)\(config.moSuffix): \(config.moSuperclass)\(config.moConformances.isEmpty ? "" : ", " + config.moConformances.joined(separator: ", ")) {")
-    
     outputLines.append("    \(memberAccess) let objectModelEntity = \(uncapitalisedName)Entity")
     
     for attribute in attributes {
@@ -987,7 +986,7 @@ do {
     }
     outputLines.append("    // Patch in suffix")
     outputLines.append("    \(memberAccess) class func register() {")
-    outputLines.append("        \(config.name).entity.entity = \(config.name)\(config.moSuffix).entity")
+    outputLines.append("        \(uncapitalisedName)Entity.entity = \(config.name)\(config.moSuffix).entity()")
     outputLines.append("    }")
     outputLines.append("")
     
