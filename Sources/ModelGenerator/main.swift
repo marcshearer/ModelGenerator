@@ -77,9 +77,9 @@ if rawArgs.first == "--manifest" {
         let entityNames = try inputPaths.map { path -> String in
             try extractEntityName(from: URL(fileURLWithPath: path))
         }
-
-        let setMOEntries = entityNames
-            .map { "        \(uncapitaliseFirst($0))Entity.entity = \(uncapitaliseFirst($0))MO.entity" }
+        
+        let registerEntities = entityNames
+            .map { "        \(uncapitaliseFirst($0)).register()" }
             .joined(separator: ",\n")
         
         let listEntries = entityNames
@@ -95,8 +95,14 @@ if rawArgs.first == "--manifest" {
         import Foundation
 
         
+        class EntityRegistry {
+        
+            class func register() {
+        \(registerEntities)
+            }
+        }
+        
         enum GeneratedModels {
-        \(setMOEntries)
                     static let allEntities: [Entity] = [
         \(listEntries)
             ]
@@ -645,7 +651,7 @@ do {
     outputLines.append("    }")
     outputLines.append("")
     
-    outputLines.append("    override public var debugDescription: String { self.description }")
+    outputLines.append("    override \(memberAccess) var debugDescription: String { self.description }")
     outputLines.append("")
     
     // MARK: - Closing
@@ -892,7 +898,7 @@ do {
         
         for attribute in attributes {
             if attribute.resequence {
-                outputLines.append("    public static func update\(capitaliseFirst(attribute.name))Order(\(uncapitalisedName)\(config.vmSuffix)s: [\(config.name)\(config.vmSuffix)]) {")
+                outputLines.append("    \(memberAccess) static func update\(capitaliseFirst(attribute.name))Order(\(uncapitalisedName)\(config.vmSuffix)s: [\(config.name)\(config.vmSuffix)]) {")
                 outputLines.append("        var last = 0")
                 outputLines.append("        for \(uncapitalisedName) in \(uncapitalisedName)\(config.vmSuffix)s {")
                 outputLines.append("            if \(uncapitalisedName).sequence != last + 1 {")
@@ -931,7 +937,7 @@ do {
     outputLines.append("    }")
     outputLines.append("")
     
-    outputLines.append("    override public var debugDescription: String { self.description }")
+    outputLines.append("    override \(memberAccess) var debugDescription: String { self.description }")
     outputLines.append("")
     
     // MARK: - Data helper routines
@@ -939,14 +945,14 @@ do {
     outputLines.append("    // MARK: - Data helper routines")
     outputLines.append("")
     
-    outputLines.append("    public func insert() {")
+    outputLines.append("    \(memberAccess) func insert() {")
     outputLines.append("        insert(viewModel: self, action: { viewModel in")
     outputLines.append("             MasterData.shared.\(uncapitalisedName)s.append(viewModel as! \(config.name)\(config.vmSuffix))")
     outputLines.append("        })")
     outputLines.append("    }")
     outputLines.append("")
     
-    outputLines.append("    public func save() {")
+    outputLines.append("    \(memberAccess) func save() {")
     outputLines.append("        if self.isNew {")
     outputLines.append("            insert(viewModel: self, action: { viewModel in")
     outputLines.append("                MasterData.shared.\(uncapitalisedName)s.append(viewModel as! \(config.name)\(config.vmSuffix))")
@@ -960,12 +966,29 @@ do {
     outputLines.append("        }")
     outputLines.append("    }")
     outputLines.append("")
-    outputLines.append("    public func remove() {")
+    outputLines.append("    \(memberAccess) func remove() {")
     outputLines.append("        remove(viewModel: self, action: { viewModel in")
     outputLines.append("            if let index = MasterData.shared.\(uncapitalisedName)s.firstIndex(where: {$0.id == viewModel.id}) {")
     outputLines.append("                MasterData.shared.\(uncapitalisedName)s.remove(at: index)")
     outputLines.append("            }")
     outputLines.append("        })")
+    outputLines.append("    }")
+    outputLines.append("")
+    
+    // MARK: - Entity registry
+    
+    outputLines.append("    // MARK: - Entity registry")
+    outputLines.append("")
+    
+    if config.vmSuffix != "" {
+        outputLines.append("}")
+        outputLines.append("")
+        outputLines.append("class \(config.name) {")
+        outputLines.append("")
+    }
+    outputLines.append("    \\ Patch in suffix")
+    outputLines.append("    \(memberAccess) func register()")
+    outputLines.append("        \(config.name).entity.entity = \(config.name)\(config.moSuffix).entity")
     outputLines.append("    }")
     outputLines.append("")
     
