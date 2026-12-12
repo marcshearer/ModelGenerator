@@ -80,7 +80,7 @@ if rawArgs.first == "--manifest" {
         
         let registerEntities = entityNames
             .map { "        \($0).register()" }
-            .joined(separator: ",\n")
+            .joined(separator: "\n")
         
         let listEntries = entityNames
             .map { "        \(uncapitaliseFirst($0))Entity" }
@@ -987,7 +987,7 @@ do {
         outputLines.append("")
     }
     outputLines.append("    // Patch in suffix")
-    outputLines.append("    \(memberAccess) func register() {")
+    outputLines.append("    \(memberAccess) class func register() {")
     outputLines.append("        \(config.name).entity.entity = \(config.name)\(config.moSuffix).entity")
     outputLines.append("    }")
     outputLines.append("")
