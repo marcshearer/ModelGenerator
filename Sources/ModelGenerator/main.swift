@@ -984,7 +984,7 @@ do {
         outputLines.append("class \(config.name) {")
         outputLines.append("")
     }
-    outputLines.append("    // Patch in suffix")
+    outputLines.append("    // Patch in real NSEntityDescription")
     outputLines.append("    \(memberAccess) class func register() {")
     outputLines.append("        \(uncapitalisedName)Entity.entity = \(config.name)\(config.moSuffix).entity()")
     outputLines.append("    }")
